@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Simple Weather Dashboard</title>
+    <style>
+        :root {
+            --bg: #0f1724;
+            --card: #0b1220;
+            --muted: #94a3b8;
+            --accent: #3b82f6;
+            --glass: rgba(255, 255, 255, 0.03);
+        }
+
+        /* Loading overlay */
+        .overlay {
+            position: fixed;
+            inset: 0;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(2, 6, 23, 0.6);
+            z-index: 50;
+        }
+
+        .spinner {
+            width: 56px;
+            height: 56px;
+            border-radius: 50%;
+            border: 4px solid rgba(255, 255, 255, 0.12);
+            border-top-color: var(--accent);
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg)
+            }
+        }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            background: rgba(11, 18, 32, 0.95);
+            color: #fff;
+            padding: 12px 16px;
+            border-radius: 10px;
+            box-shadow: 0 8px 24px rgba(2, 6, 23, 0.6);
+            display: none;
+            z-index: 60;
+            max-width: 320px;
+        }
+
+        .toast.show {
+            display: block
+        }
+
+        /* Fancy toggle */
+        .switch {
+            width: 46px;
+            height: 26px;
+            background: rgba(255, 255, 255, 0.06);
+            border-radius: 999px;
+            position: relative;
+            display: inline-block;
+            vertical-align: middle;
+        }
+
+        .switch input {
+            display: none
+        }
+
+        .knob {
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: white;
+            transition: transform 0.18s ease;
+        }
+
+        .switch.on {
+            background: linear-gradient(90deg, #06b6d4, #2563eb)
+        }
+
+        .switch.on .knob {
+            transform: translateX(20px)
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: Inter, ui-sans-serif, system-ui, Segoe UI, Roboto, 'Helvetica Neue', Arial
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: linear-gradient(180deg, #071124 0%, #06202e 100%);
+            color: #e6eef8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 28px
+        }
+
+        .app {
+            width: 100%;
+            max-width: 980px
+        }
+
+        header {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 18px
+        }
+
+        .brand {
+            display: flex;
+            gap: 12px;
+            align-items: center
+        }
+
+        .logo {
+            width: 48px;
+            height: 48px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #2563eb, #06b6d4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700
+        }
+
+        h1 {
+            font-size: 18px;
+            margin: 0
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+            align-items: center
+        }
+
+        input[type="search"] {
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: none;
+            background: var(--glass);
+            color: inherit;
+            outline: 2px solid transparent
+        }
+
+        button {
+            background: var(--accent);
+            border: none;
+            padding: 10px 12px;
+            border-radius: 10px;
+            color: white;
+            cursor: pointer
+        }
+
+        .toggle {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            background: var(--card);
+            padding: 6px;
+            border-radius: 999px
+        }
+
+        main {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 18px
+        }
+
+        .card {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.01));
+            padding: 18px;
+            border-radius: 14px;
+            box-shadow: 0 8px 30px rgba(2, 6, 23, 0.6)
+        }
+
+        .current {
+            display: flex;
+            flex-direction: column;
+            gap: 12px
+        }
+
+        .current-top {
+            display: flex;
+            gap: 12px;
+            align-items: center
+        }
+
+        .temp {
+            font-size: 48px;
+            font-weight: 700
+        }
+
+        .meta {
+            color: var(--muted)
+        }
+
+        .icon {
+            width: 96px;
+            height: 96px
+        }
+
+        .details {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 8px
+        }
+
+        .detail {
+            background: rgba(255, 255, 255, 0.02);
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center
+        }
+
+        .forecast-grid {
+            display: flex;
+            gap: 10px;
+            overflow: auto;
+            padding-bottom: 6px
+        }
+
+        .fcard {
+            min-width: 92px;
+            padding: 10px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.02);
+            text-align: center
+        }
+
+        footer {
+            margin-top: 14px;
+            color: var(--muted);
+            font-size: 13px
+        }
+
+        @media (max-width:880px) {
+            main {
+                grid-template-columns: 1fr;
+            }
+
+            .brand h1 {
+                display: none
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app">
+        <header>
+            <div class="brand">
+                <div class="logo">W</div>
+                <div>
+                    <h1>Weather Dashboard</h1>
+                    <div style="color:var(--muted);font-size:13px">Temperature, conditions & forecast — simple & fast
+                    </div>
+                </div>
+            </div>
+            <div class="controls">
+                <div class="toggle" title="Units">
+                    <label style="font-size:13px;color:var(--muted);margin-right:8px">°C</label>
+                    <label class="switch" id="unitSwitch" aria-hidden="true">
+                        <input id="unitToggle" type="checkbox" aria-label="Toggle to Fahrenheit" />
+                        <span class="knob"></span>
+                    </label>
+                    <label style="font-size:13px;color:var(--muted);margin-left:8px">°F</label>
+                </div>
+                <input id="search" type="search" placeholder="Search city (e.g. London)" />
+                <button id="searchBtn">Search</button>
+                <button id="locBtn" title="Use current location">📍</button>
+            </div>
+        </header>
+        <main>
+            <section class="card current">
+                <div id="loading" style="display:none">Loading…</div>
+                <div id="currentWrap">
+                    <div class="current-top">
+                        <div>
+                            <div id="location" style="font-weight:600;font-size:16px">—</div>
+                            <div id="time" class="meta">—</div>
+                        </div>
+                        <div style="margin-left:auto;text-align:center">
+                            <img id="weatherIcon" class="icon" src="" alt="" />
+                            <div id="description" class="meta">—</div>
+                        </div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:18px">
+                        <div class="temp" id="temperature">--°</div>
+                        <div style="color:var(--muted)">Feels like <span id="feels">--°</span></div>
+                    </div>
+                    <div class="details">
+                        <div class="detail">Humidity<br><strong id="humidity">--%</strong></div>
+                        <div class="detail">Wind<br><strong id="wind">-- m/s</strong></div>
+                        <div class="detail">Pressure<br><strong id="pressure">-- hPa</strong></div>
+                        <div class="detail">Visibility<br><strong id="visibility">-- km</strong></div>
+                    </div>
+                </div>
+            </section>
+            <section class="card">
+                <h3 style="margin-top:0">5-day forecast</h3>
+                <div id="forecast" class="forecast-grid"></div>
+                <footer>
+                    Tip: click the 📍 button to use your device location. Replace <code>API_KEY</code> in the script
+                    with your OpenWeatherMap key.
+                </footer>
+            </section>
+        </main>
+    </div>
+
+    <div class="overlay" id="overlay" aria-hidden="true">
+        <div class="spinner" role="status" aria-label="Loading"></div>
+    </div>
+
+    <div class="toast" id="toast" role="alert" aria-live="assertive"></div>
+    <script>
+        const OPENWEATHER_API_KEY = '60cbcb2f97453160173ac4e51b086dea';
+        function formatTime(ts, tzOffsetSeconds) {
+            const date = new Date((ts + tzOffsetSeconds) * 1000);
+            return date.toLocaleString();
+        }
+        const searchInput = document.getElementById('search');
+        const searchBtn = document.getElementById('searchBtn');
+        const locBtn = document.getElementById('locBtn');
+        const unitToggle = document.getElementById('unitToggle');
+        const loadingEl = document.getElementById('loading');
+        const currentWrap = document.getElementById('currentWrap');
+        const overlay = document.getElementById('overlay');
+        const toast = document.getElementById('toast');
+        const locationEl = document.getElementById('location');
+        const timeEl = document.getElementById('time');
+        const temperatureEl = document.getElementById('temperature');
+        const feelsEl = document.getElementById('feels');
+        const weatherIcon = document.getElementById('weatherIcon');
+        const descriptionEl = document.getElementById('description');
+        const humidityEl = document.getElementById('humidity');
+        const windEl = document.getElementById('wind');
+        const pressureEl = document.getElementById('pressure');
+        const visibilityEl = document.getElementById('visibility');
+        const forecastEl = document.getElementById('forecast');
+        let units = 'metric';
+        function setLoading(on) {
+            loadingEl.style.display = on ? 'block' : 'none';
+            currentWrap.style.opacity = on ? 0.4 : 1;
+            overlay.style.display = on ? 'flex' : 'none';
+        }
+        function showError(msg) {
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 6000);
+            setLoading(false);
+        }
+        function iconUrl(iconCode) {
+            return `https://openweathermap.org/img/wn/${iconCode}@2x.png`;
+        }
+        // Try the serverless proxy first (Netlify functions), then fall back to direct API
+        async function fetchByCoords(lat, lon) {
+            setLoading(true);
+            const proxyUrl = `/.netlify/functions/weather?lat=${lat}&lon=${lon}&units=${units}`;
+            try {
+                let current;
+                // try proxy
+                try {
+                    const currentRes = await fetch(proxyUrl);
+                    if (currentRes.ok) {
+                        current = await currentRes.json();
+                    } else {
+                        // proxy returned non-OK; try direct
+                        throw new Error('Proxy failed');
+                    }
+                } catch (e) {
+                    // fallback to direct
+                    if (!OPENWEATHER_API_KEY || OPENWEATHER_API_KEY === 'API_KEY') {
+                        throw new Error('Proxy unavailable and no API key configured');
+                    }
+                    const currentRes = await fetch(`https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&units=${units}&appid=${OPENWEATHER_API_KEY}`);
+                    if (!currentRes.ok) throw new Error('Failed to fetch current weather');
+                    current = await currentRes.json();
+                }
+
+                // Forecast: try proxy then direct
+                let forecast;
+                try {
+                    const forecastRes = await fetch(`/.netlify/functions/weather?lat=${lat}&lon=${lon}&units=${units}&forecast=1`);
+                    if (forecastRes.ok) {
+                        forecast = await forecastRes.json();
+                    } else throw new Error('Proxy forecast failed');
+                } catch (e) {
+                    if (!OPENWEATHER_API_KEY || OPENWEATHER_API_KEY === 'API_KEY') {
+                        throw new Error('Proxy unavailable and no API key configured');
+                    }
+                    const forecastRes = await fetch(`https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&units=${units}&appid=${OPENWEATHER_API_KEY}`);
+                    if (!forecastRes.ok) throw new Error('Failed to fetch forecast');
+                    forecast = await forecastRes.json();
+                }
+
+                renderCurrent(current);
+                renderForecast(forecast);
+            } catch (err) {
+                console.error(err);
+                showError('Unable to fetch weather — check console and your API key/limits.');
+            } finally {
+                setLoading(false);
+            }
+        }
+        function renderCurrent(data) {
+            const tz = data.timezone || 0;
+            locationEl.textContent = `${data.name}, ${data.sys?.country || ''}`;
+            timeEl.textContent = formatTime(data.dt, tz);
+            temperatureEl.textContent = Math.round(data.main.temp) + (units === 'metric' ? '°C' : '°F');
+            feelsEl.textContent = Math.round(data.main.feels_like) + (units === 'metric' ? '°C' : '°F');
+            descriptionEl.textContent = data.weather?.[0]?.description || '--';
+            weatherIcon.src = iconUrl(data.weather?.[0]?.icon || '01d');
+            weatherIcon.alt = data.weather?.[0]?.description || '';
+            humidityEl.textContent = data.main.humidity + '%';
+            windEl.textContent = `${data.wind.speed} ${units === 'metric' ? 'm/s' : 'mph'}`;
+            pressureEl.textContent = data.main.pressure + ' hPa';
+            visibilityEl.textContent = (data.visibility ? (data.visibility / 1000).toFixed(1) : '--') + ' km';
+        }
+        function renderForecast(data) {
+            const daily = [];
+            const usedDates = new Set();
+            for (const item of data.list) {
+                const dateStr = item.dt_txt.split(' ')[0];
+                const hour = item.dt_txt.split(' ')[1].split(':')[0];
+                if (!usedDates.has(dateStr) && hour === '12') {
+                    daily.push(item);
+                    usedDates.add(dateStr);
+                }
+                if (daily.length >= 5) break;
+            }
+            if (daily.length < 5) {
+                daily.length = 0;
+                for (let i = 0; i < data.list.length; i += 8) {
+                    daily.push(data.list[i]);
+                    if (daily.length >= 5) break;
+                }
+            }
+            forecastEl.innerHTML = '';
+            for (const d of daily) {
+                const date = new Date(d.dt * 1000);
+                const dayName = date.toLocaleDateString(undefined, { weekday: 'short' });
+                const temp = Math.round(d.main.temp) + (units === 'metric' ? '°C' : '°F');
+                const icon = d.weather?.[0]?.icon || '01d';
+                const desc = d.weather?.[0]?.main || '';
+                const card = document.createElement('div');
+                card.className = 'fcard';
+                card.innerHTML = `<div style="font-size:13px;color:var(--muted)">${dayName}</div>
+                          <img src="${iconUrl(icon)}" alt="" style="width:64px;height:64px" />
+                          <div style="font-weight:600">${temp}</div>
+                          <div style="font-size:13px;color:var(--muted)">${desc}</div>`;
+                forecastEl.appendChild(card);
+            }
+        }
+        async function fetchByCity(city) {
+            if (!city) return showError('Enter a city name to search.');
+            setLoading(true);
+            try {
+                // try proxy
+                let data;
+                try {
+                    const proxyRes = await fetch(`/.netlify/functions/weather?q=${encodeURIComponent(city)}&units=${units}`);
+                    if (proxyRes.ok) {
+                        data = await proxyRes.json();
+                    } else throw new Error('Proxy failed');
+                } catch (e) {
+                    if (!OPENWEATHER_API_KEY || OPENWEATHER_API_KEY === 'API_KEY') {
+                        throw new Error('Proxy unavailable and no API key configured');
+                    }
+                    const res = await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&units=${units}&appid=${OPENWEATHER_API_KEY}`);
+                    if (!res.ok) throw new Error('City not found');
+                    data = await res.json();
+                }
+                await fetchByCoords(data.coord.lat, data.coord.lon);
+            } catch (err) {
+                console.error(err);
+                showError('Unable to find city — try different spelling.');
+            } finally { setLoading(false) }
+        }
+        searchBtn.addEventListener('click', () => fetchByCity(searchInput.value.trim()));
+        searchInput.addEventListener('keydown', e => { if (e.key === 'Enter') fetchByCity(searchInput.value.trim()); });
+        locBtn.addEventListener('click', () => {
+            if (!navigator.geolocation) return showError('Geolocation not supported by your browser.');
+            setLoading(true);
+            navigator.geolocation.getCurrentPosition(pos => {
+                const { latitude, longitude } = pos.coords;
+                fetchByCoords(latitude, longitude);
+            }, err => {
+                console.error(err);
+                showError('Unable to get location — allow location access or use city search.');
+            });
+        });
+        unitToggle.addEventListener('change', () => {
+            units = unitToggle.checked ? 'imperial' : 'metric';
+            document.getElementById('unitSwitch').classList.toggle('on', unitToggle.checked);
+            const locText = locationEl.textContent;
+            if (locText && locText !== '—') {
+                const city = locText.split(',')[0];
+                fetchByCity(city);
+            }
+        });
+        (function init() {
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(pos => {
+                    fetchByCoords(pos.coords.latitude, pos.coords.longitude);
+                }, () => {
+                    fetchByCity('New Delhi');
+                });
+            } else {
+                fetchByCity('New Delhi');
+            }
+        })();
+    </script>
+</body>
+
+</html>
